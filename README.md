@@ -26,3 +26,7 @@ Movements are applied in recording order; dates are descriptive, not a backdated
 Küçük işletmeler için yerel stok takip aracı. Giriş/çıkış, minimum stok uyarısı, arama, JSON yedekleme ve CSV aktarımı. Tarihler bilgi amaçlıdır; hareketler kayıt sırasına göre işlenir. Tüm bilgiler tarayıcıda şifresiz saklanır. Tek sekmede kullanın ve düzenli yedek alın. İlk deneysel sürümdür; muhasebe yazılımı değildir.
 
 MIT license.
+
+### Additional analysis
+
+Replenishment: the optional 1x, 2x or 3x minimum-stock target generates a non-mutating shortage list. It never orders stock. Targets are capped at the supported quantity limit.

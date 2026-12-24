@@ -19,12 +19,16 @@ function render(){
  const search=$('search').value.trim().toLocaleLowerCase('tr'),show=rows.filter(p=>($('filter').value==='all'||p.low)&&(!search||(p.sku+' '+p.name).toLocaleLowerCase('tr').includes(search))).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
  const inv=$('inventory');inv.replaceChildren();for(const p of show){const name=el('td',p.name);name.append(el('small',p.sku));const tag=el('td');tag.append(el('span',p.low?'Kritik':'Normal',p.low?'tag low':'tag'));tableRow(inv,[name,el('td',fmt.format(p.qty),'num'),el('td',fmt.format(p.min)),tag])}if(!show.length)emptyRow(inv,4,'Gösterilecek ürün yok.');
  $('count').textContent=show.length+' / '+rows.length+' ürün';
+ const plan=Stock.replenishment(db,Number($('target').value)),body=$('reorder');body.replaceChildren();
+ for(const p of plan){const name=el('td',p.name);name.append(el('small',p.sku));tableRow(body,[name,el('td',fmt.format(p.qty)),el('td','+'+fmt.format(p.needed),'num')])}
+ if(!plan.length)emptyRow(body,3,'Seçilen hedef için eksik stok yok.');
+ $('reorder-total').textContent=fmt.format(plan.length)+' ürün · '+fmt.format(plan.reduce((a,p)=>a+p.needed,0))+' adet gerekli';
  const select=$('move-sku'),old=select.value;select.replaceChildren();for(const p of rows){const o=el('option',p.sku+' · '+p.name);o.value=p.sku;select.append(o)}if(rows.some(p=>p.sku===old))select.value=old;
  $('move-form').querySelector('button').disabled=!rows.length;
  const history=$('history');history.replaceChildren();for(const m of db.moves.slice(-100).reverse())tableRow(history,[el('td',m.day),el('td',m.sku),el('td',m.kind==='in'?'Giriş':'Çıkış'),el('td',(m.kind==='in'?'+':'−')+fmt.format(m.qty),'num'),el('td',m.note||'—')]);if(!db.moves.length)emptyRow(history,5,'Henüz hareket yok.');
 }
 const now=new Date();$('day').value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
-$('search').oninput=render;$('filter').onchange=render;
+$('search').oninput=render;$('filter').onchange=render;$('target').onchange=render;
 $('product-form').onsubmit=e=>{e.preventDefault();run(()=>{commit(Stock.addProduct(db,{sku:$('sku').value,name:$('name').value,min:$('min').valueAsNumber}));e.target.reset();message('Ürün kaydedildi.')})};
 $('move-form').onsubmit=e=>{e.preventDefault();run(()=>{commit(Stock.move(db,$('move-sku').value,$('qty').valueAsNumber,$('kind').value,$('day').value,$('note').value));$('qty').value='';$('note').value='';message('Hareket kaydedildi.')})};
 function download(text,name,type){const url=URL.createObjectURL(new Blob([text],{type}));const a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}

@@ -22,6 +22,10 @@ function restore(text){if(typeof text!=='string'||text.length>2500000)fail('Yede
 const summary=db=>replay(db).rows;
 function quote(v){let s=String(v);if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
 function csv(db){return '\uFEFF'+[['SKU','Urun','Stok','Minimum','Durum'],...summary(db).map(p=>[p.sku,p.name,p.qty,p.min,p.low?'Dusuk':'Normal'])].map(r=>r.map(quote).join(',')).join('\r\n')+'\r\n'}
-const api={empty,addProduct,move,restore,summary,csv};
+function replenishment(db,multiplier=1){
+ if(!integer(multiplier,1,3))fail('Gecersiz hedef carpani');
+ return summary(db).map(({sku,name,qty,min})=>({sku,name,qty,min,needed:Math.max(0,Math.min(MAX,min*multiplier)-qty)})).filter(p=>p.needed>0);
+}
+const api={empty,addProduct,move,restore,summary,csv,replenishment};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Stock=api;
 })(typeof globalThis==='undefined'?this:globalThis);
