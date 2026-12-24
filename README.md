@@ -4,6 +4,19 @@ Local-first Turkish inventory workbench for small shops. Track whole-unit stock 
 
 ![Actual browser dashboard with synthetic example data](docs/dashboard.png)
 
+## Product walkthrough
+
+![Recorded application workflow with synthetic data](docs/demo.gif)
+
+Stock movements, low-stock filter and replenishment planning. The animation is assembled from actual browser screenshots, using only synthetic example data.
+
+[Watch the MP4 version](docs/demo.mp4) ? [View the detail screenshot](docs/replenishment.png)
+
+Reproduce the media locally with Playwright, Chromium and FFmpeg:
+
+    python tools/record_demo.py
+
+
 ## Run
 
 Serve the directory locally with Python 3:
