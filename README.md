@@ -30,3 +30,7 @@ MIT license.
 ### Additional analysis
 
 Replenishment: the optional 1x, 2x or 3x minimum-stock target generates a non-mutating shortage list. It never orders stock. Targets are capped at the supported quantity limit.
+
+### Render static hosting
+
+The optional render.yaml declares a static site, with the same security headers as Vercel and the portable Cloudflare bundle. Run node --test tests/build-web.test.mjs to verify the bundle and header parity. Only web-dist is published. Render static sites have included bandwidth and build-minute limits; check current workspace quotas before deployment. The Blueprint is not applied or platform-validated here. Reference: https://render.com/docs/blueprint-spec.md
