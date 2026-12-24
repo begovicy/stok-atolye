@@ -45,6 +45,34 @@ function health(db){
  const rows=summary(db),empty=rows.filter(p=>p.qty===0).length,critical=rows.filter(p=>p.qty>0&&p.low).length;
  return {empty,critical,healthy:rows.length-empty-critical,total:rows.length};
 }
-const api={empty,addProduct,move,restore,summary,csv,replenishment,history,adjustCount,health};
+function batchPlan(db,text,day){
+ date(day);
+ if(typeof text!=='string'||text.length>64000)fail('Batch size limit');
+ const source=text.replace(/\r\n/g,'\n').split('\n').map((line,i)=>({line:line.trim(),number:i+1})).filter(x=>x.line);
+ if(!source.length||source.length>200)fail('Batch must contain 1-200 rows');
+ const validated=replay(db),balances=new Map(validated.rows.map(p=>[p.sku,p.qty])),moves=[],preview=[];
+ if(validated.db.moves.length+source.length>MAX_MOVES)fail('Movement limit');
+ for(const {line,number} of source){
+  try{
+   const cells=line.split(/\t|;/);
+   if(cells.length!==3)fail('Expected SKU;in/out;quantity');
+   const code=sku(cells[0]),kind=cells[1].trim().toLowerCase(),q=cells[2].trim();
+   if(!/^\d{1,10}$/.test(q))fail('Invalid quantity');
+   const m=event(code,Number(q),kind,day,'Batch import');
+   if(!balances.has(code))fail('Unknown SKU');
+   const before=balances.get(code),after=before+(m.kind==='in'?m.qty:-m.qty);
+   if(!integer(after))fail('Insufficient stock or quantity limit');
+   balances.set(code,after);moves.push(m);preview.push({line:number,sku:code,kind,qty:m.qty,before,after});
+  }catch(e){fail('Line '+number+': '+e.message)}
+ }
+ return {preview,db:replay({...validated.db,moves:[...validated.db.moves,...moves]}).db};
+}
+function updateProduct(db,code,changes){
+ const validated=replay(db),key=sku(code);
+ if(!changes||typeof changes!=='object'||Object.keys(changes).some(k=>!['name','min'].includes(k)))fail('Invalid product change');
+ if(!validated.db.products.some(p=>p.sku===key))fail('Unknown SKU');
+ return replay({...validated.db,products:validated.db.products.map(p=>p.sku===key?{...p,...changes}:p)}).db;
+}
+const api={empty,addProduct,move,restore,summary,csv,replenishment,history,adjustCount,health,batchPlan,updateProduct};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Stock=api;
 })(typeof globalThis==='undefined'?this:globalThis);

@@ -55,3 +55,7 @@ Select a product, review its ordered movement history and enter the physically c
 ### Inventory operations console
 
 The live health distribution partitions SKUs into empty, critical (positive quantity at or below minimum), and healthy. The selected product's step chart reconstructs balances in recorded order, including the minimum threshold. It describes history, not a demand forecast. Navigation links reach catalog, stocktake, replenishment and journal; reduced-motion preferences are respected.
+
+### Batch receiving and dispatch
+
+Paste up to 200 SKU;in/out;quantity rows (semicolon or tab separated), set the recording date, review each before/after balance, then commit the entire batch in one local-storage write. Invalid or stale previews cannot commit. Rows apply in supplied order, including intermediate stock limits. Catalog name and minimum can also be edited without changing the SKU or previous events. No warehouse integration or concurrent-user transaction guarantee. [Batch preview](docs/batch-preview.png).

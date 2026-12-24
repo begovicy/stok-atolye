@@ -27,3 +27,17 @@ test('stock health uses disjoint empty, critical and healthy buckets',()=>{
  assert.deepEqual(Stock.health(db),{empty:1,critical:1,healthy:1,total:3});
  assert.deepEqual(Stock.health(Stock.empty()),{empty:0,critical:0,healthy:0,total:0});
 });
+
+test('batch movements validate sequentially and commit as a complete immutable plan',()=>{
+ const S=require('../stock.js');let d=S.addProduct(S.empty(),{sku:'A',name:'A',min:2});
+ const result=S.batchPlan(d,'A;in;10\nA;out;7','2027-01-01');
+ assert.equal(result.db.moves.length,2);assert.equal(result.preview[1].before,10);assert.equal(result.preview[1].after,3);assert.equal(d.moves.length,0);
+ for(const bad of ['A;in;10\nA;out;11','A;out;1\nA;in;1','X;in;1','A;in;1.5','A;in;0','A;in;1;extra'])assert.throws(()=>S.batchPlan(d,bad,'2027-01-01'));
+ assert.equal(d.moves.length,0);
+});
+test('product edits preserve stable SKU and previous events',()=>{
+ const S=require('../stock.js');let d=S.addProduct(S.empty(),{sku:'A',name:'A',min:1});d=S.move(d,'A',2,'in','2027-01-01');
+ const next=S.updateProduct(d,'a',{name:'New',min:3});
+ assert.deepEqual(next.moves,d.moves);assert.equal(S.summary(next)[0].low,true);assert.equal(d.products[0].name,'A');
+ assert.throws(()=>S.updateProduct(d,'A',{sku:'B'}));assert.throws(()=>S.updateProduct(d,'X',{min:1}));
+});

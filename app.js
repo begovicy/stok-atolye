@@ -1,14 +1,14 @@
 'use strict';
 const $=id=>document.getElementById(id),KEY='begovic.stock-atolye.v1';
 const fmt=new Intl.NumberFormat('tr-TR');
-let db=Stock.empty(),stored=null,blocked=false;
+let db=Stock.empty(),stored=null,blocked=false,batchDraft=null;
 function message(s,error=false){$('message').textContent=s;$('message').classList.toggle('error',error)}
 try{stored=localStorage.getItem(KEY);if(stored!==null)db=Stock.restore(stored)}catch(e){blocked=true;message('Yerel kayıt okunamadı. Mevcut kayıt korunuyor; geçerli yedek açın.',true)}
 function commit(next,recover=false){
  if(blocked&&!recover)throw Error('Önce geçerli yedeği açın.');
  if(localStorage.getItem(KEY)!==stored)throw Error('Başka sekmede kayıt değişti. Sayfayı yenileyin.');
  const raw=JSON.stringify(next);if(raw.length>2500000)throw Error('Yerel kayıt boyut sınırı.');
- localStorage.setItem(KEY,raw);stored=raw;db=next;blocked=false;render();
+ localStorage.setItem(KEY,raw);stored=raw;db=next;blocked=false;invalidateBatch();render();
 }
 function run(fn){try{fn()}catch(e){message(e.message,true)}}
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
@@ -32,6 +32,24 @@ function render(){
  renderAudit();
  const history=$('history');history.replaceChildren();for(const m of db.moves.slice(-100).reverse())tableRow(history,[el('td',m.day),el('td',m.sku),el('td',m.kind==='in'?'Giriş':'Çıkış'),el('td',(m.kind==='in'?'+':'−')+fmt.format(m.qty),'num'),el('td',m.note||'—')]);if(!db.moves.length)emptyRow(history,5,'Henüz hareket yok.');
 }
+function invalidateBatch(){
+ batchDraft=null;$('batch-preview').replaceChildren();$('batch-commit').disabled=true;
+ $('batch-summary').textContent='\u00d6nizleme gerekli';
+}
+$('batch-input').oninput=$('batch-day').oninput=invalidateBatch;
+$('batch-form').onsubmit=e=>{e.preventDefault();invalidateBatch();run(()=>{
+ const draft=Stock.batchPlan(db,$('batch-input').value,$('batch-day').value);
+ for(const r of draft.preview)tableRow($('batch-preview'),[el('td',String(r.line)),el('td',r.sku),el('td',(r.kind==='in'?'+':'-')+fmt.format(r.qty)),el('td',fmt.format(r.before)),el('td',fmt.format(r.after))]);
+ batchDraft={base:db,next:draft.db};$('batch-summary').textContent=fmt.format(draft.preview.length)+' ge\u00e7erli sat\u0131r';$('batch-commit').disabled=false;
+})};
+$('batch-commit').onclick=()=>run(()=>{
+ if(!batchDraft||batchDraft.base!==db)throw Error('\u00d6nizleme gerekli');
+ const count=batchDraft.next.moves.length-db.moves.length;
+ commit(batchDraft.next);$('batch-input').value='';$('batch-summary').textContent=fmt.format(count)+' sat\u0131r kaydedildi';message(fmt.format(count)+' hareket kaydedildi.');
+});
+$('edit-product-form').onsubmit=e=>{e.preventDefault();run(()=>{
+ commit(Stock.updateProduct(db,$('audit-sku').value,{name:$('edit-name').value,min:$('edit-min').valueAsNumber}));message('\u00dcr\u00fcn g\u00fcncellendi.');
+})};
 function renderHealth(){
  const h=Stock.health(db);let x=0;
  for(const key of ['empty','critical','healthy']){
@@ -57,6 +75,7 @@ function renderAudit(){
  const p=Stock.summary(db).find(p=>p.sku===code);
  $('count-form').querySelector('button').disabled=!p;
  $('audit-balance').textContent=p?fmt.format(p.qty):'—';
+ $('edit-name').value=p?.name??'';$('edit-min').value=p?.min??'';$('edit-product-form').querySelector('button').disabled=!p;
  const records=p?Stock.history(db,code):[];
  renderTrajectory(p,records);
  for(const m of records.slice(-100).reverse())tableRow(body,[el('td',String(m.sequence)),el('td',m.day),el('td',(m.kind==='in'?'+':'−')+fmt.format(m.qty),'num'),el('td',fmt.format(m.balance),'num'),el('td',m.note||'—')]);
@@ -70,6 +89,7 @@ $('count-form').onsubmit=e=>{e.preventDefault();run(()=>{
  commit(next);e.target.reset();message('Sayım farkı yeni hareket olarak kaydedildi.');
 })};
 const now=new Date();$('day').value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+$('batch-day').value=$('day').value;
 $('search').oninput=render;$('filter').onchange=render;$('target').onchange=render;
 $('product-form').onsubmit=e=>{e.preventDefault();run(()=>{commit(Stock.addProduct(db,{sku:$('sku').value,name:$('name').value,min:$('min').valueAsNumber}));e.target.reset();message('Ürün kaydedildi.')})};
 $('move-form').onsubmit=e=>{e.preventDefault();run(()=>{commit(Stock.move(db,$('move-sku').value,$('qty').valueAsNumber,$('kind').value,$('day').value,$('note').value));$('qty').value='';$('note').value='';message('Hareket kaydedildi.')})};
