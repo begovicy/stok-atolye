@@ -1,0 +1,36 @@
+'use strict';
+const $=id=>document.getElementById(id),KEY='begovic.stock-atolye.v1';
+const fmt=new Intl.NumberFormat('tr-TR');
+let db=Stock.empty(),stored=null,blocked=false;
+function message(s,error=false){$('message').textContent=s;$('message').classList.toggle('error',error)}
+try{stored=localStorage.getItem(KEY);if(stored!==null)db=Stock.restore(stored)}catch(e){blocked=true;message('Yerel kayıt okunamadı. Mevcut kayıt korunuyor; geçerli yedek açın.',true)}
+function commit(next,recover=false){
+ if(blocked&&!recover)throw Error('Önce geçerli yedeği açın.');
+ if(localStorage.getItem(KEY)!==stored)throw Error('Başka sekmede kayıt değişti. Sayfayı yenileyin.');
+ const raw=JSON.stringify(next);if(raw.length>2500000)throw Error('Yerel kayıt boyut sınırı.');
+ localStorage.setItem(KEY,raw);stored=raw;db=next;blocked=false;render();
+}
+function run(fn){try{fn()}catch(e){message(e.message,true)}}
+function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+function tableRow(parent,cells){const tr=el('tr');for(const c of cells)tr.append(c);parent.append(tr)}
+function emptyRow(parent,count,text){const td=el('td',text,'muted');td.colSpan=count;tableRow(parent,[td])}
+function render(){
+ const rows=Stock.summary(db);$('products').textContent=fmt.format(rows.length);$('units').textContent=fmt.format(rows.reduce((a,p)=>a+p.qty,0));$('low').textContent=fmt.format(rows.filter(p=>p.low).length);$('moves').textContent=fmt.format(db.moves.length);
+ const search=$('search').value.trim().toLocaleLowerCase('tr'),show=rows.filter(p=>($('filter').value==='all'||p.low)&&(!search||(p.sku+' '+p.name).toLocaleLowerCase('tr').includes(search))).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
+ const inv=$('inventory');inv.replaceChildren();for(const p of show){const name=el('td',p.name);name.append(el('small',p.sku));const tag=el('td');tag.append(el('span',p.low?'Kritik':'Normal',p.low?'tag low':'tag'));tableRow(inv,[name,el('td',fmt.format(p.qty),'num'),el('td',fmt.format(p.min)),tag])}if(!show.length)emptyRow(inv,4,'Gösterilecek ürün yok.');
+ $('count').textContent=show.length+' / '+rows.length+' ürün';
+ const select=$('move-sku'),old=select.value;select.replaceChildren();for(const p of rows){const o=el('option',p.sku+' · '+p.name);o.value=p.sku;select.append(o)}if(rows.some(p=>p.sku===old))select.value=old;
+ $('move-form').querySelector('button').disabled=!rows.length;
+ const history=$('history');history.replaceChildren();for(const m of db.moves.slice(-100).reverse())tableRow(history,[el('td',m.day),el('td',m.sku),el('td',m.kind==='in'?'Giriş':'Çıkış'),el('td',(m.kind==='in'?'+':'−')+fmt.format(m.qty),'num'),el('td',m.note||'—')]);if(!db.moves.length)emptyRow(history,5,'Henüz hareket yok.');
+}
+const now=new Date();$('day').value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+$('search').oninput=render;$('filter').onchange=render;
+$('product-form').onsubmit=e=>{e.preventDefault();run(()=>{commit(Stock.addProduct(db,{sku:$('sku').value,name:$('name').value,min:$('min').valueAsNumber}));e.target.reset();message('Ürün kaydedildi.')})};
+$('move-form').onsubmit=e=>{e.preventDefault();run(()=>{commit(Stock.move(db,$('move-sku').value,$('qty').valueAsNumber,$('kind').value,$('day').value,$('note').value));$('qty').value='';$('note').value='';message('Hareket kaydedildi.')})};
+function download(text,name,type){const url=URL.createObjectURL(new Blob([text],{type}));const a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
+$('export-json').onclick=()=>run(()=>{if(blocked)throw Error('Geçersiz yerel kayıt: yedek oluşturulmadı.');download(JSON.stringify(db,null,2),'stok-atolye.json','application/json')});
+$('export-csv').onclick=()=>run(()=>{if(blocked)throw Error('Geçersiz yerel kayıt.');download(Stock.csv(db),'stok-atolye.csv','text/csv;charset=utf-8')});
+$('restore').onchange=async e=>{const f=e.target.files[0];try{if(!f)return;if(f.size>7500000)throw Error('Yedek çok büyük.');const next=Stock.restore(await f.text());if(confirm('Yedek mevcut çalışma alanını değiştirecek. Devam edilsin mi?')){commit(next,true);message('Yedek açıldı.')}}catch(err){message(err.message,true)}finally{e.target.value=''}};
+$('sample').onclick=()=>run(()=>{if(db.products.length||db.moves.length||blocked)throw Error('Örnek veri yalnızca boş çalışma alanına eklenir.');let n=Stock.empty();for(const [sku,name,min,qty] of [['KBL-01','USB-C kablo',15,42],['ADP-02','Güç adaptörü',10,8],['KUT-03','Kargo kutusu',30,120],['ETK-04','Etiket rulosu',12,4]]){n=Stock.addProduct(n,{sku,name,min});n=Stock.move(n,sku,qty,'in',$('day').value,'Örnek açılış stoğu')}commit(n);message('Örnek veri yüklendi.')});
+window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)message('Başka sekmede kayıt değişti. Kaydetmeden önce yenileyin.',true)});
+render();

@@ -1,0 +1,28 @@
+# Stok Atölye
+
+Local-first Turkish inventory workbench for small shops. Track whole-unit stock receipts and issues, view reorder thresholds, filter catalog entries, inspect the latest 100 movements, export CSV and restore a validated JSON backup.
+
+![Actual browser dashboard with synthetic example data](docs/dashboard.png)
+
+## Run
+
+Serve the directory locally with Python 3:
+
+    python -m http.server 8785 --bind 127.0.0.1
+
+Open http://127.0.0.1:8785/ in a browser. For tests:
+
+    node --test tests/stock.test.cjs
+    python tools/test_browser.py
+
+Browser tests require Playwright and Chromium (or installed Chrome). The application itself requires no packages, external network access, account or database after loading.
+
+## Model and limitations
+
+Movements are applied in recording order; dates are descriptive, not a backdated reconciliation mechanism. Balances cannot become negative. SKU values are unique case-insensitively. Up to 500 products and 10,000 movements, with a 2.5-million-character serialized ledger limit. Whole units only. CSV reflects the full catalog; JSON includes complete movement history. Formula-like exported strings are prefixed with an apostrophe. Local storage is unencrypted, tied to the browser origin and can be cleared. Single-tab usage only; the check for other-tab changes is not a transactional lock. Back up regularly. No accounting, valuation, taxes, barcode scanning, multiuser synchronization or real-world business validation.
+
+## Türkçe
+
+Küçük işletmeler için yerel stok takip aracı. Giriş/çıkış, minimum stok uyarısı, arama, JSON yedekleme ve CSV aktarımı. Tarihler bilgi amaçlıdır; hareketler kayıt sırasına göre işlenir. Tüm bilgiler tarayıcıda şifresiz saklanır. Tek sekmede kullanın ve düzenli yedek alın. İlk deneysel sürümdür; muhasebe yazılımı değildir.
+
+MIT license.
