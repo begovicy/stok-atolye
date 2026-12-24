@@ -41,6 +41,10 @@ function adjustCount(db,code,count,day,reason){
  const delta=count-p.qty;
  return delta?move(validated.db,p.sku,Math.abs(delta),delta>0?'in':'out',day,'Count: '+reason):validated.db;
 }
-const api={empty,addProduct,move,restore,summary,csv,replenishment,history,adjustCount};
+function health(db){
+ const rows=summary(db),empty=rows.filter(p=>p.qty===0).length,critical=rows.filter(p=>p.qty>0&&p.low).length;
+ return {empty,critical,healthy:rows.length-empty-critical,total:rows.length};
+}
+const api={empty,addProduct,move,restore,summary,csv,replenishment,history,adjustCount,health};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Stock=api;
 })(typeof globalThis==='undefined'?this:globalThis);

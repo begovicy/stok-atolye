@@ -16,6 +16,7 @@ function tableRow(parent,cells){const tr=el('tr');for(const c of cells)tr.append
 function emptyRow(parent,count,text){const td=el('td',text,'muted');td.colSpan=count;tableRow(parent,[td])}
 function render(){
  const rows=Stock.summary(db);$('products').textContent=fmt.format(rows.length);$('units').textContent=fmt.format(rows.reduce((a,p)=>a+p.qty,0));$('low').textContent=fmt.format(rows.filter(p=>p.low).length);$('moves').textContent=fmt.format(db.moves.length);
+ renderHealth();
  const search=$('search').value.trim().toLocaleLowerCase('tr'),show=rows.filter(p=>($('filter').value==='all'||p.low)&&(!search||(p.sku+' '+p.name).toLocaleLowerCase('tr').includes(search))).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
  const inv=$('inventory');inv.replaceChildren();for(const p of show){const name=el('td',p.name);name.append(el('small',p.sku));const tag=el('td');tag.append(el('span',p.low?'Kritik':'Normal',p.low?'tag low':'tag'));tableRow(inv,[name,el('td',fmt.format(p.qty),'num'),el('td',fmt.format(p.min)),tag])}if(!show.length)emptyRow(inv,4,'Gösterilecek ürün yok.');
  $('count').textContent=show.length+' / '+rows.length+' ürün';
@@ -31,12 +32,33 @@ function render(){
  renderAudit();
  const history=$('history');history.replaceChildren();for(const m of db.moves.slice(-100).reverse())tableRow(history,[el('td',m.day),el('td',m.sku),el('td',m.kind==='in'?'Giriş':'Çıkış'),el('td',(m.kind==='in'?'+':'−')+fmt.format(m.qty),'num'),el('td',m.note||'—')]);if(!db.moves.length)emptyRow(history,5,'Henüz hareket yok.');
 }
+function renderHealth(){
+ const h=Stock.health(db);let x=0;
+ for(const key of ['empty','critical','healthy']){
+  const w=h.total?600*h[key]/h.total:0;
+  $(`health-${key}`).textContent=fmt.format(h[key]);
+  const bar=$(`health-${key}-bar`);bar.setAttribute('x',String(x));bar.setAttribute('width',String(w));x+=w;
+ }
+}
+function renderTrajectory(p,records){
+ const line=$('trajectory-line'),minimum=$('trajectory-min'),summary=$('trajectory-summary');
+ if(!p){line.setAttribute('d','');minimum.setAttribute('d','');summary.textContent='-';return}
+ const values=[0,...records.map(m=>m.balance)],max=Math.max(1,p.min,...values);
+ const y=v=>148-136*v/max,dx=576/Math.max(1,records.length);
+ let d='M 12 '+y(0);
+ records.forEach((m,i)=>{d+=' H '+(12+(i+1)*dx)+' V '+y(m.balance)});
+ if(!records.length)d+=' H 588';
+ line.setAttribute('d',d);minimum.setAttribute('d','M 12 '+y(p.min)+' H 588');
+ summary.textContent=fmt.format(records.length)+' kayit | En yuksek: '+fmt.format(Math.max(...values))+' | Minimum: '+fmt.format(p.min)+' | Kesikli cizgi: minimum seviye';
+ $('trajectory').setAttribute('aria-label',summary.textContent+' | Son stok: '+fmt.format(p.qty));
+}
 function renderAudit(){
  const code=$('audit-sku').value,body=$('audit-history');body.replaceChildren();
  const p=Stock.summary(db).find(p=>p.sku===code);
  $('count-form').querySelector('button').disabled=!p;
  $('audit-balance').textContent=p?fmt.format(p.qty):'—';
  const records=p?Stock.history(db,code):[];
+ renderTrajectory(p,records);
  for(const m of records.slice(-100).reverse())tableRow(body,[el('td',String(m.sequence)),el('td',m.day),el('td',(m.kind==='in'?'+':'−')+fmt.format(m.qty),'num'),el('td',fmt.format(m.balance),'num'),el('td',m.note||'—')]);
  if(!records.length)emptyRow(body,5,'Henüz hareket yok.');
  $('audit-total').textContent=fmt.format(records.length)+' hareket · son 100 kayıt';

@@ -16,3 +16,14 @@ test('count adjustment validates input even when unchanged',()=>{
  const d=fixture();for(const qty of [-1,1.5,1000000001])assert.throws(()=>S.adjustCount(d,'A',qty,day,'Count'));
  assert.throws(()=>S.adjustCount(d,'A',7,'2026-02-30','Count'));assert.throws(()=>S.adjustCount(d,'A',7,day,''));assert.equal(d.moves.length,3);
 });
+
+test('stock health uses disjoint empty, critical and healthy buckets',()=>{
+ const Stock=require('../stock.js');
+ let db=Stock.empty();
+ for(const [sku,min,qty] of [['A',0,0],['B',5,5],['C',2,3]]){
+  db=Stock.addProduct(db,{sku,name:sku,min});
+  if(qty)db=Stock.move(db,sku,qty,'in','2027-01-01');
+ }
+ assert.deepEqual(Stock.health(db),{empty:1,critical:1,healthy:1,total:3});
+ assert.deepEqual(Stock.health(Stock.empty()),{empty:0,critical:0,healthy:0,total:0});
+});
