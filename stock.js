@@ -26,6 +26,21 @@ function replenishment(db,multiplier=1){
  if(!integer(multiplier,1,3))fail('Gecersiz hedef carpani');
  return summary(db).map(({sku,name,qty,min})=>({sku,name,qty,min,needed:Math.max(0,Math.min(MAX,min*multiplier)-qty)})).filter(p=>p.needed>0);
 }
-const api={empty,addProduct,move,restore,summary,csv,replenishment};
+function history(db,code){
+ const validated=replay(db),key=sku(code);
+ if(!validated.rows.some(p=>p.sku===key))fail('Urun bulunamadi');
+ let balance=0;const records=[];
+ validated.db.moves.forEach((m,i)=>{if(m.sku===key){balance+=m.kind==='in'?m.qty:-m.qty;records.push({...m,sequence:i+1,balance})}});
+ return records;
+}
+function adjustCount(db,code,count,day,reason){
+ if(!integer(count))fail('Gecersiz sayim miktari');
+ date(day);reason=str(reason,153,true);
+ const validated=replay(db),p=validated.rows.find(p=>p.sku===sku(code));
+ if(!p)fail('Urun bulunamadi');
+ const delta=count-p.qty;
+ return delta?move(validated.db,p.sku,Math.abs(delta),delta>0?'in':'out',day,'Count: '+reason):validated.db;
+}
+const api={empty,addProduct,move,restore,summary,csv,replenishment,history,adjustCount};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Stock=api;
 })(typeof globalThis==='undefined'?this:globalThis);

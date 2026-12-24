@@ -25,8 +25,28 @@ function render(){
  $('reorder-total').textContent=fmt.format(plan.length)+' ürün · '+fmt.format(plan.reduce((a,p)=>a+p.needed,0))+' adet gerekli';
  const select=$('move-sku'),old=select.value;select.replaceChildren();for(const p of rows){const o=el('option',p.sku+' · '+p.name);o.value=p.sku;select.append(o)}if(rows.some(p=>p.sku===old))select.value=old;
  $('move-form').querySelector('button').disabled=!rows.length;
+ const audit=$('audit-sku'),previous=audit.value;audit.replaceChildren();
+ for(const p of rows){const o=el('option',p.sku+' · '+p.name);o.value=p.sku;audit.append(o)}
+ if(rows.some(p=>p.sku===previous))audit.value=previous;
+ renderAudit();
  const history=$('history');history.replaceChildren();for(const m of db.moves.slice(-100).reverse())tableRow(history,[el('td',m.day),el('td',m.sku),el('td',m.kind==='in'?'Giriş':'Çıkış'),el('td',(m.kind==='in'?'+':'−')+fmt.format(m.qty),'num'),el('td',m.note||'—')]);if(!db.moves.length)emptyRow(history,5,'Henüz hareket yok.');
 }
+function renderAudit(){
+ const code=$('audit-sku').value,body=$('audit-history');body.replaceChildren();
+ const p=Stock.summary(db).find(p=>p.sku===code);
+ $('count-form').querySelector('button').disabled=!p;
+ $('audit-balance').textContent=p?fmt.format(p.qty):'—';
+ const records=p?Stock.history(db,code):[];
+ for(const m of records.slice(-100).reverse())tableRow(body,[el('td',String(m.sequence)),el('td',m.day),el('td',(m.kind==='in'?'+':'−')+fmt.format(m.qty),'num'),el('td',fmt.format(m.balance),'num'),el('td',m.note||'—')]);
+ if(!records.length)emptyRow(body,5,'Henüz hareket yok.');
+ $('audit-total').textContent=fmt.format(records.length)+' hareket · son 100 kayıt';
+}
+$('audit-sku').onchange=()=>{$('count-qty').value='';$('count-note').value='';renderAudit()};
+$('count-form').onsubmit=e=>{e.preventDefault();run(()=>{
+ const next=Stock.adjustCount(db,$('audit-sku').value,$('count-qty').valueAsNumber,$('day').value,$('count-note').value);
+ if(next.moves.length===db.moves.length){message('Sayım kayıtla uyumlu. Yeni hareket yok.');return}
+ commit(next);e.target.reset();message('Sayım farkı yeni hareket olarak kaydedildi.');
+})};
 const now=new Date();$('day').value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
 $('search').oninput=render;$('filter').onchange=render;$('target').onchange=render;
 $('product-form').onsubmit=e=>{e.preventDefault();run(()=>{commit(Stock.addProduct(db,{sku:$('sku').value,name:$('name').value,min:$('min').valueAsNumber}));e.target.reset();message('Ürün kaydedildi.')})};

@@ -47,3 +47,7 @@ Replenishment: the optional 1x, 2x or 3x minimum-stock target generates a non-mu
 ### Render static hosting
 
 The optional render.yaml declares a static site, with the same security headers as Vercel and the portable Cloudflare bundle. Run node --test tests/build-web.test.mjs to verify the bundle and header parity. Only web-dist is published. Render static sites have included bandwidth and build-minute limits; check current workspace quotas before deployment. The Blueprint is not applied or platform-validated here. Reference: https://render.com/docs/blueprint-spec.md
+
+### Stocktake reconciliation
+
+Select a product, review its ordered movement history and enter the physically counted quantity with a reason. The difference becomes one ordinary compensating receipt or issue, dated using the movement date. An unchanged count creates no event. Prior records remain intact. This is a local reconciliation convenience, not a tamper-proof audit log. Backups remain schema 1.

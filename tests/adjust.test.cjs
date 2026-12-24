@@ -1,0 +1,18 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const S=require('../stock.js');
+const day='2026-12-24';
+function fixture(){let d=S.addProduct(S.empty(),{sku:'A',name:'Alpha',min:1});d=S.addProduct(d,{sku:'B',name:'Beta',min:0});d=S.move(d,'A',10,'in',day);d=S.move(d,'B',4,'in',day);return S.move(d,'A',3,'out',day)}
+test('product history has original sequence and running balances',()=>{
+ const d=fixture();assert.deepEqual(S.history(d,'a').map(x=>[x.sequence,x.balance,x.kind]),[[1,10,'in'],[3,7,'out']]);assert.throws(()=>S.history(d,'C'));
+});
+test('count adjustment appends only the necessary delta and preserves prior moves',()=>{
+ const d=fixture();const a=S.adjustCount(d,'A',5,day,'Shelf count');
+ assert.equal(a.moves.length,4);assert.deepEqual(a.moves.slice(0,3),d.moves);assert.equal(a.moves[3].kind,'out');assert.equal(a.moves[3].qty,2);assert.equal(a.moves[3].note,'Count: Shelf count');assert.equal(S.summary(a)[0].qty,5);
+ assert.deepEqual(S.adjustCount(a,'A',5,day,'Same'),a);assert.equal(S.summary(S.adjustCount(a,'A',9,day,'Count'))[0].qty,9);
+ assert.deepEqual(S.restore(JSON.stringify(a)),a);
+});
+test('count adjustment validates input even when unchanged',()=>{
+ const d=fixture();for(const qty of [-1,1.5,1000000001])assert.throws(()=>S.adjustCount(d,'A',qty,day,'Count'));
+ assert.throws(()=>S.adjustCount(d,'A',7,'2026-02-30','Count'));assert.throws(()=>S.adjustCount(d,'A',7,day,''));assert.equal(d.moves.length,3);
+});
